@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Food Color Run Game</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+
+<style>
+
+body{
+margin:0;
+overflow:hidden;
+font-family:sans-serif;
+background:black;
+color:white;
+}
+
+video{
+position:absolute;
+width:100vw;
+height:100vh;
+object-fit:cover;
+transform:scaleX(-1);
+opacity:.45;
+}
+
+canvas{
+position:absolute;
+width:100vw;
+height:100vh;
+}
+
+#top{
+position:absolute;
+top:20px;
+left:0;
+width:100%;
+display:flex;
+justify-content:space-between;
+padding:0 40px;
+font-size:32px;
+font-weight:bold;
+}
+
+#food{
+position:absolute;
+top:120px;
+width:100%;
+text-align:center;
+font-size:70px;
+}
+
+#answers{
+position:absolute;
+bottom:80px;
+width:100%;
+display:flex;
+justify-content:space-between;
+padding:0 120px;
+}
+
+.choice{
+width:320px;
+height:320px;
+border-radius:50%;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:32px;
+font-weight:bold;
+}
+
+.green{background:#2ecc71}
+.yellow{background:#f1c40f;color:black}
+.red{background:#e74c3c}
+
+#leaderboard{
+position:absolute;
+right:20px;
+top:200px;
+background:rgba(0,0,0,.5);
+padding:10px;
+border-radius:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<video id="video" autoplay playsinline></video>
+<canvas id="canvas"></canvas>
+
+<div id="top">
+<div id="timer">⏱ 60</div>
+<div id="score">Score: 0</div>
+</div>
+
+<div id="food">🍎</div>
+
+<div id="answers">
+<div id="leftChoice" class="choice green">กินได้บ่อย</div>
+<div id="rightChoice" class="choice red">กินแต่น้อย</div>
+</div>
+
+<div id="leaderboard">
+🏆 Best Score: <span id="best">0</span>
+</div>
+
+<script>
+
+const foods=[
+
+{name:"🥦 บรอกโคลี",type:"green"},
+{name:"🍎 แอปเปิ้ล",type:"green"},
+{name:"🥕 แครอท",type:"green"},
+{name:"🍌 กล้วย",type:"green"},
+{name:"🥗 สลัด",type:"green"},
+{name:"🍊 ส้ม",type:"green"},
+{name:"🍍 สับปะรด",type:"green"},
+
+{name:"🍜 ก๋วยเตี๋ยว",type:"yellow"},
+{name:"🍚 ข้าวผัด",type:"yellow"},
+{name:"🍳 ไข่เจียว",type:"yellow"},
+{name:"🍛 ข้าวแกง",type:"yellow"},
+{name:"🥪 แซนด์วิช",type:"yellow"},
+{name:"🍝 สปาเก็ตตี้",type:"yellow"},
+
+{name:"🍟 เฟรนช์ฟราย",type:"red"},
+{name:"🍔 เบอร์เกอร์",type:"red"},
+{name:"🍕 พิซซ่า",type:"red"},
+{name:"🍩 โดนัท",type:"red"},
+{name:"🍰 เค้ก",type:"red"},
+{name:"🍭 ลูกอม",type:"red"},
+{name:"🍫 ช็อกโกแลต",type:"red"}
+
+]
+
+const types=[
+{key:"green",label:"🟢 กินได้บ่อย",class:"green"},
+{key:"yellow",label:"🟡 กินพอดี",class:"yellow"},
+{key:"red",label:"🔴 กินแต่น้อย",class:"red"}
+]
+
+let score=0
+let time=60
+let currentFood
+let leftType
+let rightType
+let lock=false
+
+const foodDiv=document.getElementById("food")
+const scoreDiv=document.getElementById("score")
+const timerDiv=document.getElementById("timer")
+
+const leftDiv=document.getElementById("leftChoice")
+const rightDiv=document.getElementById("rightChoice")
+
+function randomFood(){
+currentFood=foods[Math.floor(Math.random()*foods.length)]
+foodDiv.innerHTML=currentFood.name
+}
+
+function randomChoices(){
+
+let shuffled=[...types].sort(()=>Math.random()-0.5)
+
+leftType=shuffled[0]
+rightType=shuffled[1]
+
+leftDiv.className="choice "+leftType.class
+rightDiv.className="choice "+rightType.class
+
+leftDiv.innerHTML=leftType.label
+rightDiv.innerHTML=rightType.label
+
+}
+
+function nextRound(){
+randomFood()
+randomChoices()
+lock=false
+}
+
+function answer(side){
+
+if(lock) return
+lock=true
+
+let chosen=(side==="left")?leftType.key:rightType.key
+
+if(chosen===currentFood.type){
+score++
+playCorrect()
+}else{
+playWrong()
+}
+
+scoreDiv.innerHTML="Score: "+score
+
+setTimeout(nextRound,800)
+
+}
+
+function playCorrect(){
+new Audio("https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg").play()
+}
+
+function playWrong(){
+new Audio("https://actions.google.com/sounds/v1/cartoon/boing.ogg").play()
+}
+
+setInterval(()=>{
+time--
+timerDiv.innerHTML="⏱ "+time
+if(time<=0){
+alert("หมดเวลา คะแนน "+score)
+if(score>localStorage.bestScore||!localStorage.bestScore){
+localStorage.bestScore=score
+}
+location.reload()
+}
+},1000)
+
+document.getElementById("best").innerHTML=localStorage.bestScore||0
+
+nextRound()
+
+
+const video=document.getElementById("video")
+const canvas=document.getElementById("canvas")
+const ctx=canvas.getContext("2d")
+
+canvas.width=innerWidth
+canvas.height=innerHeight
+
+navigator.mediaDevices.getUserMedia({video:true})
+.then(stream=>video.srcObject=stream)
+
+const pose=new Pose({
+locateFile:(file)=>`https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+})
+
+pose.onResults(results=>{
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+if(!results.poseLandmarks) return
+
+const nose=results.poseLandmarks[0]
+
+let x=(1-nose.x)*canvas.width
+let y=nose.y*canvas.height
+
+ctx.beginPath()
+ctx.arc(x,y,20,0,Math.PI*2)
+ctx.fillStyle="yellow"
+ctx.fill()
+
+if(x<canvas.width*0.3) answer("left")
+if(x>canvas.width*0.7) answer("right")
+
+})
+
+const camera=new Camera(video,{
+onFrame:async()=>{await pose.send({image:video})},
+width:1280,
+height:720
+})
+
+camera.start()
+
+</script>
+
+</body>
+</html>
